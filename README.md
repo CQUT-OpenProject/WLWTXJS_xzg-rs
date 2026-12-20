@@ -1,51 +1,57 @@
 # xzg-rs
 
-`xzg-rs` 是用 Rust 编写的 CC2530 烧录工具，可通过 TI CC Debugger 或兼容的 SmartRF04EB 连接开发板。
+用 Rust 编写的 CC2530 烧录工具，支持通过 TI CC Debugger 或兼容的 SmartRF04EB 操作开发板。在 [`WLWTXJS`](https://github.com/CQUT-OpenProject/WLWTXJS) 课程仓库中作为子模块挂载于 `tools/xzg-rs/`。
 
-## 编译
+## 依赖
 
-在仓库根目录运行：
+`rusb` 依赖系统 `libusb-1.0` 和 `pkg-config`：
 
-```sh
-cargo build --release --manifest-path tools/xzg-rs/Cargo.toml
-```
+- macOS：`brew install pkg-config libusb`
+- Debian / Ubuntu：`sudo apt-get install pkg-config libusb-1.0-0-dev`
 
-生成的可执行文件位于 `tools/xzg-rs/target/release/xzg`。
+## 编译与测试
 
-## 命令
-
-检查固件文件，并探测已连接的目标芯片：
+在仓库根目录执行：
 
 ```sh
-tools/xzg-rs/target/release/xzg check-hex path/to/firmware.hex
-tools/xzg-rs/target/release/xzg probe-ti
+cargo test --locked
+cargo build --release --locked
 ```
 
-`check-hex` 检查 Intel HEX 固件文件。`probe-ti` 会报告烧录器、芯片 ID、调试器固件版本和芯片出厂 IEEE 地址。请核对探测结果，确认目标设备是准备烧录的开发板。
+产物位于 `./target/release/xzg`，也可以通过 `cargo install --path .` 安装到 Cargo bin 目录。
 
-烧录固件时，工具默认依次执行芯片擦除、写入、回读校验和复位：
+## 常用命令
+
+校验 Intel HEX 文件并探测目标芯片：
 
 ```sh
-tools/xzg-rs/target/release/xzg flash-ti path/to/firmware.hex
+./target/release/xzg check-hex path/to/firmware.hex
+./target/release/xzg probe-ti
 ```
 
-可以使用 `--no-erase`、`--no-write` 和 `--no-verify` 跳过相应步骤。工具会在 HEX 数据间隙和镜像末尾填充 `0xFF`；启用写入或校验时，这些填充字节也会参与相应步骤。若跳过擦除，目标对应范围应已擦除，否则 Flash 无法把已清零的位改回 1，回读校验会失败。
+`probe-ti` 会输出烧录器信息、芯片 ID、调试器固件版本和芯片出厂 IEEE 地址，烧录前可以用来核对目标板。两个命令的结果以 JSON 打印到 stdout，进度和报错信息输出到 stderr。
 
-`check-hex` 和 `probe-ti` 的结果以 JSON 输出；进度信息和错误信息写入标准错误输出（stderr）。
-
-## 多个调试器
-
-同时连接多个调试器时，先用 `list-ti` 查看每个调试器的 USB bus/address 和 `selector`：
+烧录固件（默认依次执行擦除、写入、回读校验和复位）：
 
 ```sh
-tools/xzg-rs/target/release/xzg list-ti
+./target/release/xzg flash-ti path/to/firmware.hex
 ```
 
-再用 `--device <bus>:<address>` 指定要操作的调试器。该参数可以放在子命令之前或之后：
+可选参数 `--no-erase`、`--no-write`、`--no-verify` 用于跳过对应步骤。工具会把 HEX 数据间隙和镜像末尾填充为 `0xFF`；如果跳过擦除，请确保目标区域原本已处于擦除状态，否则已写 `0` 的位无法改回 `1`，回读校验会失败。
+
+## 多调试器
+
+同时接入多个调试器时，先列出各自的总线与地址（`selector`）：
 
 ```sh
-tools/xzg-rs/target/release/xzg --device 1:13 probe-ti
-tools/xzg-rs/target/release/xzg --device 1:14 flash-ti path/to/firmware.hex
+./target/release/xzg list-ti
 ```
 
-项目来源与许可信息见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+再通过 `--device <bus>:<address>` 指定设备（放在子命令前后都可以）：
+
+```sh
+./target/release/xzg --device 1:13 probe-ti
+./target/release/xzg --device 1:14 flash-ti path/to/firmware.hex
+```
+
+来源与许可说明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
